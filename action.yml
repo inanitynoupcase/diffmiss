@@ -1,0 +1,89 @@
+name: "diffmiss"
+description: "Find what your diff missed: zero-dependency AST auditor for dangling callers, silent siblings, weakened tests, silent fallbacks, and .reviewscope fences."
+author: "BlueDawn"
+
+inputs:
+  base:
+    description: "Base git ref/commit (defaults to PR base SHA or HEAD~1)"
+    required: false
+    default: ""
+  head:
+    description: "Head git ref/commit"
+    required: false
+    default: "HEAD"
+  policy:
+    description: "Optional explicit path to .reviewscope file"
+    required: false
+    default: ""
+  fail-on:
+    description: "Exit 1 when matched severity appears (breach|review|finding)"
+    required: false
+    default: ""
+  sarif-file:
+    description: "Optional output path for SARIF 2.1.0 JSON"
+    required: false
+    default: ""
+  write-summary:
+    description: "Write review.md report to GITHUB_STEP_SUMMARY"
+    required: false
+    default: "true"
+  python-version:
+    description: "Python version for running diffmiss"
+    required: false
+    default: "3.12"
+
+outputs:
+  sarif-file:
+    description: "Path to generated SARIF file when requested"
+    value: ${{ steps.run.outputs.sarif_file }}
+  exit-code:
+    description: "Exit code returned by diffmiss (0 clean, 1 fail-on, 2 breach, 3 incomplete)"
+    value: ${{ steps.run.outputs.exit_code }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Check shallow clone and run diffmiss
+      id: run
+      shell: bash
+      env:
+        DM_BASE: ${{ inputs.base }}
+        DM_HEAD: ${{ inputs.head }}
+        DM_POLICY: ${{ inputs.policy }}
+        DM_FAIL_ON: ${{ inputs.fail-on }}
+        DM_SARIF: ${{ inputs.sarif-file }}
+        DM_SUMMARY: ${{ inputs.write-summary }}
+        PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      run: |
+        set +e
+        BASE="${DM_BASE:-${PR_BASE_SHA:-HEAD~1}}"
+        HEAD="${DM_HEAD:-HEAD}"
+        if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then
+          echo "::warning::Repository is a shallow clone; use fetch-depth: 0 so merge-base and off-diff caller scans are complete."
+        fi
+
+        ARGS=(check --repo "${GITHUB_WORKSPACE:-.}" --base "$BASE" --head "$HEAD" --review-md "${RUNNER_TEMP}/diffmiss-review.md")
+        if [ -n "$DM_POLICY" ]; then
+          ARGS+=(--policy "$DM_POLICY")
+        fi
+        if [ -n "$DM_FAIL_ON" ]; then
+          ARGS+=(--fail-on "$DM_FAIL_ON")
+        fi
+        if [ -n "$DM_SARIF" ]; then
+          ARGS+=(--format sarif --out "$DM_SARIF")
+          echo "sarif_file=$DM_SARIF" >> "$GITHUB_OUTPUT"
+        fi
+
+        PYTHONPATH="${GITHUB_ACTION_PATH}/src" python -m diffmiss "${ARGS[@]}"
+        RC=$?
+        echo "exit_code=$RC" >> "$GITHUB_OUTPUT"
+
+        if [ "$DM_SUMMARY" = "true" ] && [ -f "${RUNNER_TEMP}/diffmiss-review.md" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          cat "${RUNNER_TEMP}/diffmiss-review.md" >> "$GITHUB_STEP_SUMMARY"
+        fi
+        exit "$RC"
