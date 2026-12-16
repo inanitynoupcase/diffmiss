@@ -1,5 +1,5 @@
 name: "diffmiss"
-description: "Find what your diff missed: zero-dependency AST auditor for dangling callers, silent siblings, weakened tests, silent fallbacks, and .reviewscope fences."
+description: "Find what your diff missed: zero-dep Python AST auditor for dangling callers, silent siblings, weakened tests & fences."
 author: "BlueDawn"
 
 branding:
