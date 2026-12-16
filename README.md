@@ -85,7 +85,7 @@ steps:
   - uses: actions/checkout@v4
     with:
       fetch-depth: 0
-  - uses: inanitynoupcase/diffmiss@main
+  - uses: inanitynoupcase/diffmiss@v0.1.0
 ```
 
 In commit-to-commit CI mode, `3WAY_BLIND_SPOT` explicitly reports `skipped: no local worktree` rather than claiming clean, and every Audit Stamp (`sha256[:16]`) states exact rule count, base/head SHAs, policy hash, and `complete=true|false` — an audit ledger, never a rubber-stamp approval.

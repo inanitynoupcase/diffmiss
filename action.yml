@@ -2,6 +2,10 @@ name: "diffmiss"
 description: "Find what your diff missed: zero-dependency AST auditor for dangling callers, silent siblings, weakened tests, silent fallbacks, and .reviewscope fences."
 author: "BlueDawn"
 
+branding:
+  icon: "shield"
+  color: "blue"
+
 inputs:
   base:
     description: "Base git ref/commit (defaults to PR base SHA or HEAD~1)"
